@@ -1,0 +1,16 @@
+name: API - Create event
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-event:
+    uses: ./.github/workflows/run-api-spec.yml
+    with:
+      spec: tests/api/createvent.spec.ts
+    secrets:
+      EVENTHUB_EMAIL: ${{ secrets.EVENTHUB_EMAIL }}
+      EVENTHUB_PASSWORD: ${{ secrets.EVENTHUB_PASSWORD }}

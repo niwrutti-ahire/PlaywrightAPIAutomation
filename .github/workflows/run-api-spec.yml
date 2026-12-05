@@ -1,0 +1,51 @@
+name: Reusable API spec runner
+
+on:
+  workflow_call:
+    inputs:
+      spec:
+        description: Playwright spec path to run
+        required: true
+        type: string
+    secrets:
+      EVENTHUB_EMAIL:
+        required: true
+      EVENTHUB_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  run-spec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run selected API spec
+        env:
+          EVENTHUB_BASE_URL: ${{ vars.EVENTHUB_BASE_URL || 'https://api.eventhub.rahulshettyacademy.com' }}
+          EVENTHUB_EMAIL: ${{ secrets.EVENTHUB_EMAIL }}
+          EVENTHUB_PASSWORD: ${{ secrets.EVENTHUB_PASSWORD }}
+        run: npx playwright test "${{ inputs.spec }}" --reporter=list,html
+
+      - name: Upload Playwright HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.workflow }}-${{ github.run_number }}
+          path: playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
