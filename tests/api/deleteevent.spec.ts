@@ -1,42 +1,38 @@
-//delete event api
+import { expect, test } from './fixtures/eventApi';
+import { createEventPayload } from './data/eventPayload';
+import type { EventApi } from './fixtures/eventApi';
+import { createEventResponseSchema, deleteEventResponseSchema } from './schemas/eventApi.schema';
+import { validateResponseSchema } from './schemas/validateResponseSchema';
 
-import { test, expect } from '@playwright/test';
-const apiURL = 'https://api.eventhub.rahulshettyacademy.com/api/events';
-const eventId = 86153;
-
-test.describe('Delete API', () => {
-
-    test('Delete Event API', async ({ request }) => {
-
-        const loginResponse = await request.post(
-            'https://api.eventhub.rahulshettyacademy.com/api/auth/login',
-            {
-                data: {
-                    email: 'niwtaxcaddy@gmail.com',
-                    password: 'Abcd@12345'
-                }
-            }
-        );
-        expect(loginResponse.status()).toBe(200);
-        const loginBody = await loginResponse.json();
-
-        const response = await request.delete(`${apiURL}/${eventId}`, {
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${loginBody.token}`
-            },
-        });
-        // Step 3: Print response status
-        console.log('Response Status : ', response.status())
-        // Step 4: Validate response status
-        expect(response.status()).toBe(200)
-        // Step 5: Get response body
-        const responseBody = await response.json();
-        console.log('Valid Data Response:', responseBody);
-        // Step 6: Validate response body
-        expect(responseBody).toBeTruthy();
-
+async function createTrackedEvent(api: EventApi) {
+    const event = createEventPayload();
+    const response = await api.request.post('/api/events', {
+        headers: api.headers,
+        data: event
     });
 
+    expect(response.status(), 'Create event expected HTTP 201').toBe(201);
+    const body = await response.json();
+    if (typeof body.data?.id === 'number') {
+        api.trackEventId(body.data.id);
+    }
+
+    validateResponseSchema(body, createEventResponseSchema, 'Create event');
+    expect(body.success).toBe(true);
+    return body.data.id as number;
+}
+
+test.describe('Delete API', () => {
+    test('deletes an event created for this test', async ({ eventApi }) => {
+        const eventId = await createTrackedEvent(eventApi);
+        const response = await eventApi.request.delete(`/api/events/${eventId}`, {
+            headers: eventApi.headers
+        });
+
+        expect(response.status(), 'Delete event expected HTTP 200').toBe(200);
+        const body = await response.json();
+        validateResponseSchema(body, deleteEventResponseSchema, 'Delete event');
+        expect(body.success).toBe(true);
+        expect(body.message).toBe('Event deleted successfully');
+    });
 });

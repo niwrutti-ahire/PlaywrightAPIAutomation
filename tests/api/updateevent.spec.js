@@ -1,60 +1,51 @@
-// Update Event API
-import { test, expect } from '@playwright/test'
-const apiURL = 'https://api.eventhub.rahulshettyacademy.com/api/events'
-const eventId = 86110
+import { expect, test } from './fixtures/eventApi';
+import { createEventPayload } from './data/eventPayload';
+import { createEventResponseSchema, eventResponseSchema } from './schemas/eventApi.schema';
+import { validateResponseSchema } from './schemas/validateResponseSchema';
+
+async function createTrackedEvent(api) {
+    const event = createEventPayload();
+    const response = await api.request.post('/api/events', {
+        headers: api.headers,
+        data: event
+    });
+
+    expect(response.status(), 'Create event expected HTTP 201').toBe(201);
+    const body = await response.json();
+    if (typeof body.data?.id === 'number') {
+        api.trackEventId(body.data.id);
+    }
+
+    validateResponseSchema(body, createEventResponseSchema, 'Create event');
+    expect(body.success).toBe(true);
+    return { event, id: body.data.id };
+}
+
 test.describe('Update Event Test Cases', () => {
-
-    test('Update Event API', async ({ request }) => {
-        const loginResponse = await request.post(
-            'https://api.eventhub.rahulshettyacademy.com/api/auth/login',
-            {
-                data: {
-                    email: 'niwtaxcaddy@gmail.com',
-                    password: 'Abcd@12345'
-                }
-            }
-        );
-        expect(loginResponse.status()).toBe(200);
-        const loginBody = await loginResponse.json();
-
-        const requestBody = {
-            title: 'Niwrutti Test Event Update',
-            description: 'Test conference Update.',
-            category: 'Conference',
-            venue: 'Mumbai International Centre Update',
-            city: 'Mumbai Central',
-            eventDate: '2026-12-13T09:00:00.000Z',
-            price: '2500',
-            totalSeats: 1000,
-            availableSeats: 1000,
-            imageUrl: 'https://example.com/banner.jpg',
-            isStatic: false,
-            userId: 40524,
-            createdAt: '2026-12-04T11:29:10.663Z',
-            updatedAt: '2026-12-04T11:29:10.663Z'
-
+    test('updates an event created for this test', async ({ eventApi }) => {
+        const { event, id } = await createTrackedEvent(eventApi);
+        const updatedEvent = {
+            ...event,
+            title: `${event.title} updated`,
+            description: 'Event updated by the API test.',
+            venue: 'Updated Automation Test Venue',
+            price: 2750
         };
 
-        const response = await request.put(`${apiURL}/${eventId}`, {
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${loginBody.token}`
-            },
-            data: requestBody
-
+        const response = await eventApi.request.put(`/api/events/${id}`, {
+            headers: eventApi.headers,
+            data: updatedEvent
         });
 
-        // Step 3: Print response status
-        console.log('Response Status : ', response.status())
-        // Step 4: Validate response status
-        expect(response.status()).toBe(200)
-        // Step 5: Get response body
-        const responseBody = await response.json();
-        console.log('Valid Data Response:', responseBody);
-        // Step 6: Validate response body
-        expect(responseBody).toBeTruthy();
-
-    })
-
+        expect(response.status(), 'Update event expected HTTP 200').toBe(200);
+        const body = await response.json();
+        validateResponseSchema(body, eventResponseSchema, 'Update event');
+        expect(body.success).toBe(true);
+        expect(body.data).toMatchObject({
+            id,
+            title: updatedEvent.title,
+            description: updatedEvent.description,
+            venue: updatedEvent.venue
+        });
+    });
 });

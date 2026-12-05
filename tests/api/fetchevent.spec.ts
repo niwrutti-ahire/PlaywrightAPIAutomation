@@ -1,48 +1,52 @@
+import { expect, test } from './fixtures/eventApi';
+import { createEventPayload } from './data/eventPayload';
+import type { EventApi } from './fixtures/eventApi';
+import { createEventResponseSchema } from './schemas/eventApi.schema';
+import { validateResponseSchema } from './schemas/validateResponseSchema';
 
-import { test, expect } from '@playwright/test';
+async function createTrackedEvent(api: EventApi, event: ReturnType<typeof createEventPayload>) {
+    const response = await api.request.post('/api/events', {
+        headers: api.headers,
+        data: event
+    });
 
-const apiURL = 'https://api.eventhub.rahulshettyacademy.com/api/events';
+    expect(response.status(), 'Create event expected HTTP 201').toBe(201);
+    const body = await response.json();
+    if (typeof body.data?.id === 'number') {
+        api.trackEventId(body.data.id);
+    }
+
+    validateResponseSchema(body, createEventResponseSchema, 'Create event');
+    expect(body.success).toBe(true);
+    return body.data.id as number;
+}
 
 test.describe('Get API for Event Data Fetch', () => {
-
-    test('Get API for Event Fetch', async ({ request }) => {
-
-        const loginResponse = await request.post(
-            'https://api.eventhub.rahulshettyacademy.com/api/auth/login',
-            {
-                data: {
-                    email: 'niwtaxcaddy@gmail.com',
-                    password: 'Abcd@12345'
-                }
-            }
-        );
-
-        expect(loginResponse.status()).toBe(200);
-        const loginBody = await loginResponse.json();
-
+    test('fetches a generated event using matching filters', async ({ eventApi }) => {
+        const event = {
+            ...createEventPayload(),
+            title: `API summit event ${Date.now()}`
+        };
+        const eventId = await createTrackedEvent(eventApi, event);
         const queryParams = {
-            category: 'Conference',
-            city: 'Bangalore',
+            category: event.category,
+            city: event.city,
             search: 'summit',
             page: 1,
             limit: 10
         };
 
-        const response = await request.get(apiURL, {
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${loginBody.token}`
-            },
+        const response = await eventApi.request.get('/api/events', {
+            headers: eventApi.headers,
             params: queryParams
         });
 
-        console.log('Status:', response.status());
-        console.log('Status Text:', response.statusText());
-        console.log('Response Headers:', response.headers());
-        console.log('Response Body:', await response.text());
-        expect(response.status()).toBe(200);
-
+        expect(response.status(), 'Fetch events expected HTTP 200').toBe(200);
+        const body = await response.json();
+        expect(body.success).toBe(true);
+        expect(Array.isArray(body.data)).toBe(true);
+        expect(body.data).toEqual(expect.arrayContaining([
+            expect.objectContaining({ id: eventId, title: event.title })
+        ]));
     });
-
 });
