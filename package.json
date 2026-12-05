@@ -1,0 +1,24 @@
+{
+  "name": "playwrightapiautomation",
+  "version": "1.0.0",
+  "description": "API Automation in Playwright",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:regression": "playwright test tests/api/eventregression.spec.ts",
+    "allure:generate": "allure generate ./allure-results --clean -o ./allure-report",
+    "allure:open": "allure open ./allure-report"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "ajv": "^8.20.0",
+    "allure-commandline": "^2.46.2",
+    "allure-playwright": "^3.16.0",
+    "dotenv": "^18.0.10"
+  }
+}
