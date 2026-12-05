@@ -1,0 +1,59 @@
+name: API regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check regression test discovery
+        run: npx playwright test tests/api/eventregression.spec.ts --list
+
+      - name: Set up Java for Allure
+        if: github.event_name != 'pull_request'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Run API regression tests
+        if: github.event_name != 'pull_request'
+        id: regression
+        env:
+          EVENTHUB_BASE_URL: ${{ vars.EVENTHUB_BASE_URL || 'https://api.eventhub.rahulshettyacademy.com' }}
+          EVENTHUB_EMAIL: ${{ secrets.EVENTHUB_EMAIL }}
+          EVENTHUB_PASSWORD: ${{ secrets.EVENTHUB_PASSWORD }}
+        run: npm run test:regression
+
+      - name: Generate Allure report
+        if: ${{ always() && steps.regression.outcome != 'skipped' }}
+        run: npm run allure:generate
+
+      - name: Upload Allure report
+        if: ${{ always() && steps.regression.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ github.run_number }}
+          path: allure-report/
+          if-no-files-found: warn
+          retention-days: 14
